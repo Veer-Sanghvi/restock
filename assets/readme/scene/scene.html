@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>restock banner scene</title>
+<style>
+@font-face{font-family:"Inter";font-weight:100 900;font-display:block;src:url("fonts/inter-latin.woff2") format("woff2");}
+@font-face{font-family:"JetBrains Mono";font-weight:100 800;font-display:block;src:url("fonts/jetbrains-mono-latin.woff2") format("woff2");}
+:root{--page:#0B0B0C;--surface:#141415;--border:#2A2A2D;--ink:#FFFFFF;--muted:#A3A3A6;--lime:#C6F432;
+  --mono:"JetBrains Mono",ui-monospace,monospace;--sans:"Inter",system-ui,sans-serif;}
+html,body{margin:0;background:var(--page);color:var(--ink);font-family:var(--sans);}
+#host{position:relative;width:1280px;height:400px;overflow:hidden;background:
+  radial-gradient(55% 80% at 58% 60%, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0) 100%),
+  radial-gradient(30% 30% at 40% 95%, rgba(198,244,50,0.06) 0%, rgba(198,244,50,0) 100%), var(--page);}
+canvas,svg{position:absolute;inset:0;width:100%;height:100%;display:block;}
+svg{pointer-events:none;overflow:visible;}
+svg line{stroke:rgba(255,255,255,0.55);stroke-width:1;}
+svg circle{fill:var(--page);stroke:var(--lime);stroke-width:1.5;}
+svg .dim{stroke:var(--lime);stroke-width:1;}
+.tag{position:absolute;left:0;top:0;width:max-content;display:flex;gap:10px;align-items:baseline;
+  font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;color:var(--muted);
+  background:rgba(11,11,12,.62);border:1px solid var(--border);border-radius:3px;padding:3px 8px;font-variant-numeric:tabular-nums;}
+.tag span{color:var(--muted);font-weight:600;}
+.tag b{color:var(--ink);font-weight:500;white-space:pre;}
+.tag.hot{border-color:rgba(198,244,50,.55);} .tag.hot b{color:var(--lime);}
+.copy{position:absolute;left:36px;bottom:30px;}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--lime);font-weight:700;margin:0 0 8px;display:flex;gap:10px;align-items:center;}
+.kicker::before{content:"";width:22px;height:2px;background:var(--lime);display:inline-block;}
+.title{font-weight:700;font-size:30px;line-height:1.08;letter-spacing:-.015em;margin:0 0 6px;}
+.title em{font-style:normal;color:var(--muted);}
+.sub{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin:0;}
+/* drawing title block, bottom right */
+.tb{position:absolute;right:28px;bottom:24px;display:grid;grid-template-columns:auto auto auto auto;border:1px solid rgba(255,255,255,.35);
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;color:var(--muted);background:rgba(11,11,12,.6);}
+.tb div{padding:4px 9px 5px;border-left:1px solid rgba(255,255,255,.22);border-top:1px solid rgba(255,255,255,.22);}
+.tb div:nth-child(-n+4){border-top:0;} .tb div:nth-child(4n+1){border-left:0;}
+.tb .k{display:block;font-size:7.5px;color:rgba(163,163,166,.7);margin-bottom:1px;} .tb b{color:var(--ink);font-weight:500;}
+.tb .wide{grid-column:span 4;}
+</style>
+</head>
+<body>
+<div id="host">
+  <canvas id="c" width="1280" height="400" aria-label="Pallet racking for SKU 22197, one bay per backtest week, with the 4-week moving average hold line"></canvas>
+  <svg id="leaders" viewBox="0 0 1280 400"></svg>
+  <div id="tags"></div>
+  <div class="copy">
+    <p class="kicker">Demand forecast, scored as stock on the shelf</p>
+    <h1 class="title">The boring model won.<br><em>The README says so.</em></h1>
+    <p class="sub" id="sub"></p>
+  </div>
+  <div class="tb" id="tb"></div>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const data = await (await fetch("./backtest.json")).json();
+const host = document.getElementById("host"), W = 1280, H = 400;
+const fmt = (n) => Math.round(n).toLocaleString("en-US");
+
+// ---------------- renderer, studio ----------------
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("c"), antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(W, H, false);
+renderer.setClearColor(0x000000, 0);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+const key = new THREE.DirectionalLight(0xfff0dc, 2.4);
+key.position.set(-420, 760, 620); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 4; key.shadow.bias = -0.0004;
+Object.assign(key.shadow.camera, { left: -1200, right: 1200, top: 900, bottom: -900, near: 100, far: 3000 });
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xbcd0ff, 1.5); rim.position.set(900, 500, -700); scene.add(rim);
+const fill = new THREE.DirectionalLight(0xffffff, 0.4); fill.position.set(-300, 200, -900); scene.add(fill);
+
+function radialTexture(inner, outer, size = 512, hold = 0) {
+  const c = document.createElement("canvas"); c.width = c.height = size;
+  const g = c.getContext("2d"), grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, inner); grad.addColorStop(hold, inner); grad.addColorStop(1, outer);
+  g.fillStyle = grad; g.fillRect(0, 0, size, size);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const floor = new THREE.Mesh(new THREE.CircleGeometry(3200, 72),
+  new THREE.MeshStandardMaterial({ color: 0x0d0d0f, roughness: 0.95, transparent: true, alphaMap: radialTexture("#fff", "#000", 512, 0.2), envMapIntensity: 0.08 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+// bay grid on the floor, 100 cm cells, very faint; brighter aisle edge stripe
+const g = [];
+for (let v = -2000; v <= 2600; v += 100) g.push(v, 1, -1500, v, 1, 1500, -2000, 1, v, 2600, 1, v);
+const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(g, 3));
+scene.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.05 })));
+
+// ---------------- materials ----------------
+const steel = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, metalness: 0.75, roughness: 0.42 });
+const beam = new THREE.MeshStandardMaterial({ color: 0x3a3a3f, metalness: 0.7, roughness: 0.4 });
+const pallet = new THREE.MeshStandardMaterial({ color: 0x7a6650, roughness: 0.9 });
+const carton = new THREE.MeshStandardMaterial({ color: 0xd9d6cf, roughness: 0.85 });
+const cartonDim = new THREE.MeshStandardMaterial({ color: 0x9a9893, roughness: 0.9 });
+const lime = new THREE.MeshStandardMaterial({ color: 0xc6f432, emissive: 0xc6f432, emissiveIntensity: 0.55, roughness: 0.4 });
+const limeGlass = new THREE.MeshBasicMaterial({ color: 0xc6f432, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+const box = (w, h, d, m, x, y, z, parent = scene, shadow = true) => {
+  const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z);
+  o.castShadow = shadow; o.receiveShadow = true; parent.add(o); return o;
+};
+
+// ---------------- racking: one bay per backtest week, latest week nearest ----------------
+// scale: 1 unit = 1 cm. A carton is 100 units of demand; a layer of 6 cartons is 600.
+const BAY = 136, DEPTH = 110, UP = 8, H_PER_UNIT = 27 / 600, RACK_H = 215, RACK_Z = -120;
+const weeks = data.weeks;                          // chronological; the camera sits past the last bay, so the latest week is nearest
+const hold = (wk) => wk.ma4 + data.safety_stock_units; // forecast + safety stock
+const bayX = (i) => i * BAY;
+// uprights, a mid brace pattern, a top load beam and a floor-level beam
+for (let i = 0; i <= weeks.length; i++) {
+  const x = bayX(i) - BAY / 2;
+  for (const z of [RACK_Z - DEPTH / 2, RACK_Z + DEPTH / 2]) box(UP, RACK_H, UP, steel, x, RACK_H / 2, z);
+  box(UP - 3, 5, DEPTH, steel, x, RACK_H - 3, RACK_Z);
+  for (let k = 0; k < 3; k++) {                      // diagonal bracing in the upright frame
+    const d = new THREE.Mesh(new THREE.BoxGeometry(4, Math.hypot(DEPTH, 64), 4), steel);
+    d.position.set(x, 36 + k * 64, RACK_Z); d.rotation.x = Math.atan2(DEPTH, 64) * (k % 2 ? 1 : -1); d.castShadow = true; scene.add(d);
+  }
+}
+const nBays = weeks.length;
+box(nBays * BAY, 9, 7, beam, bayX((nBays - 1) / 2), RACK_H - 4, RACK_Z + DEPTH / 2 + 2);  // front top load beam
+box(nBays * BAY, 9, 7, beam, bayX((nBays - 1) / 2), RACK_H - 4, RACK_Z - DEPTH / 2 - 2);
+box(nBays * BAY, 6, 7, beam, bayX((nBays - 1) / 2), 14, RACK_Z + DEPTH / 2 + 2);          // floor-level beam
+const anchors = {};
+weeks.forEach((wk, i) => {
+  const x = bayX(i);
+  // pallet: three bearers, seven deck boards
+  for (const dz of [-40, 0, 40]) box(110, 9, 9, pallet, x, 4.5, RACK_Z + dz);
+  for (let b = 0; b < 7; b++) box(14, 3, 100, pallet, x - 48 + b * 16, 10.5, RACK_Z);
+  // cartons: 3 across, 2 deep, 100 units each; the top layer is partial
+  const n = Math.round(wk.actual / 100), cw = 34, ch = 27, cd = 46;
+  for (let k = 0; k < n; k++) {
+    const layer = Math.floor(k / 6), col = k % 3, row = Math.floor((k % 6) / 3);
+    box(cw - 2, ch - 2, cd - 2, i >= 5 ? carton : cartonDim, x - cw + col * cw, 12 + ch / 2 + layer * ch, RACK_Z - cd / 2 + row * cd);
+  }
+  // hold line (forecast + safety stock) and the safety-stock band under it
+  const yHold = 12 + hold(wk) * H_PER_UNIT, yFc = 12 + wk.ma4 * H_PER_UNIT;
+  const band = new THREE.Mesh(new THREE.PlaneGeometry(BAY - UP - 2, yHold - yFc), limeGlass);
+  band.position.set(x, (yHold + yFc) / 2, RACK_Z + DEPTH / 2 + 6); scene.add(band);
+  box(BAY - UP - 2, 1.6, 2, lime, x, yHold, RACK_Z + DEPTH / 2 + 6, scene, false);
+  box(BAY - UP - 2, 0.8, 1.5, new THREE.MeshBasicMaterial({ color: 0xc6f432, transparent: true, opacity: 0.5 }), x, yFc, RACK_Z + DEPTH / 2 + 6, scene, false);
+  if (wk.week === "2011-11-07") {
+    anchors.actual = new THREE.Vector3(x + 10, 12 + n / 6 * ch, RACK_Z + DEPTH / 2);
+    anchors.hold = new THREE.Vector3(x + 30, yHold, RACK_Z + DEPTH / 2 + 6);
+    anchors.ss = new THREE.Vector3(x + 44, (yHold + yFc) / 2 + 10, RACK_Z + DEPTH / 2 + 6);
+    anchors.fc = new THREE.Vector3(x + 52, yFc, RACK_Z + DEPTH / 2 + 6);
+    anchors.bayX = x;
+  }
+});
+anchors.beam = new THREE.Vector3(bayX(6) - 20, RACK_H - 2, RACK_Z + DEPTH / 2 + 4);
+anchors.upright = new THREE.Vector3(bayX(4) - BAY / 2, 120, RACK_Z + DEPTH / 2);
+anchors.pallet = new THREE.Vector3(bayX(4) + 10, 6, RACK_Z + DEPTH / 2 + 4);
+
+// ---------------- counterbalance forklift in the aisle ----------------
+const fk = new THREE.Group(); fk.position.set(bayX(6) + 70, 0, 205); fk.rotation.y = Math.PI * 0.5;
+box(120, 44, 80, new THREE.MeshStandardMaterial({ color: 0xd4d2cc, roughness: 0.55, metalness: 0.15 }), 0, 40, 0, fk);   // chassis
+box(52, 40, 76, steel, -46, 44, 0, fk);                                                                                  // counterweight
+box(70, 46, 60, new THREE.MeshStandardMaterial({ color: 0x1c1c1f, roughness: 0.6 }), 10, 80, 0, fk);                     // operator compartment
+for (const [x, z] of [[-30, 44], [-30, -44], [38, 44], [38, -44]]) {
+  const w = new THREE.Mesh(new THREE.CylinderGeometry(19, 19, 14, 24), new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.9 }));
+  w.rotation.x = Math.PI / 2; w.position.set(x, 19, z); w.castShadow = true; fk.add(w);
+}
+for (const z of [-26, 26]) box(6, 150, 10, steel, 66, 82, z, fk);          // mast channels
+box(6, 150, 10, steel, 70, 102, 0, fk);                                     // inner mast stage, raised
+box(60, 40, 6, steel, 70, 48, 0, fk);                                       // carriage
+for (const z of [-24, 24]) { box(8, 36, 5, steel, 76, 46, z, fk); box(110, 5, 5, steel, 130, 30, z, fk); } // forks, heel and blade
+for (const z of [-34, 34]) box(5, 120, 5, new THREE.MeshStandardMaterial({ color: 0x8a8d2a, metalness: 0.6, roughness: 0.35 }), 78, 80, z, fk); // lift cylinders
+box(40, 4, 2, lime, 10, 108, 31, fk, false);                                                             // status strip
+scene.add(fk);
+anchors.mast = new THREE.Vector3(); anchors.forks = new THREE.Vector3();
+fk.updateMatrixWorld(true);
+anchors.mast.set(66, 140, 26).applyMatrix4(fk.matrixWorld);
+anchors.forks.set(175, 30, 24).applyMatrix4(fk.matrixWorld);
+
+// ---------------- camera, long lens, looking down the aisle ----------------
+const camera = new THREE.PerspectiveCamera(24, W / H, 10, 8000);
+camera.position.set(2250, 330, 1180);
+camera.lookAt(new THREE.Vector3(1040, 90, -70));
+renderer.render(scene, camera);
+
+// ---------------- drawing-style callouts; fixed slots, so leaders never cross ----------------
+const wk = data.weeks.find((w) => w.week === "2011-11-07");
+const svg = document.getElementById("leaders"), tags = document.getElementById("tags");
+const proj = (v) => { const p = v.clone().project(camera); return [(p.x * 0.5 + 0.5) * W, (-p.y * 0.5 + 0.5) * H]; };
+function callout(anchor, slotX, slotY, label, value, hot = false) {
+  const t = document.createElement("div"); t.className = "tag" + (hot ? " hot" : "");
+  t.innerHTML = `<span>${label}</span><b>${value}</b>`; tags.appendChild(t);
+  const [ax, ay] = proj(anchor), left = slotX < ax;
+  const x = left ? slotX : slotX - t.offsetWidth, y = slotY - t.offsetHeight / 2;
+  t.style.transform = `translate(${x}px,${y}px)`;
+  const ln = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  ln.setAttribute("x1", left ? x + t.offsetWidth + 4 : x - 4); ln.setAttribute("y1", slotY); ln.setAttribute("x2", ax); ln.setAttribute("y2", ay);
+  const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  dot.setAttribute("cx", ax); dot.setAttribute("cy", ay); dot.setAttribute("r", 3);
+  svg.append(ln, dot);
+}
+// right column, top to bottom, following the anchors' screen order
+callout(anchors.actual, 1244, 44, "ACTUAL", `${fmt(wk.actual)} units`, true);
+callout(anchors.hold, 1244, 96, "HOLD", `${fmt(hold(wk))} units  = forecast + safety stock`);
+callout(anchors.ss, 1244, 148, "SAFETY STOCK", `${fmt(data.safety_stock_units)} units  = ${data.empirical_z95} x sigma ${fmt(data.sigma_units)}`);
+callout(anchors.fc, 1244, 200, "MA4 FORECAST", `${fmt(wk.ma4)} units`);
+// left column, racking hardware
+callout(anchors.beam, 36, 44, "LOAD BEAM", "box section, 2 levels");
+callout(anchors.upright, 36, 96, "UPRIGHT FRAME", "braced, 2150 mm");
+callout(anchors.mast, 36, 148, "FORKLIFT", "duplex mast, raised");
+callout(anchors.pallet, 36, 200, "PALLET", "3 bearers, 7 deck boards, 6 cartons per layer");
+document.getElementById("sub").textContent = `SKU ${data.sku}  ·  week of ${wk.week}  ·  12-week rolling backtest  ·  one bay per week, latest nearest`;
+document.getElementById("tb").innerHTML = `
+  <div class="wide"><span class="k">TITLE</span><b>restock: weekly demand forecast, scored as safety stock at 95% service</b></div>
+  <div><span class="k">DRAWN</span><b>V. SANGHVI</b></div><div><span class="k">DATE</span><b>2026-11-26</b></div>
+  <div><span class="k">SCALE</span><b>1 carton = 100 units</b></div><div><span class="k">SHEET</span><b>1 OF 1</b></div>`;
+await document.fonts.ready;
+host.dataset.ready = "1";
+</script>
+</body>
+</html>
