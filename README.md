@@ -53,6 +53,18 @@ python3 -m venv .venv
 
 `data/weekly_demand.csv` is committed, so the model step runs without the 23 MB raw download. To rebuild it from source, fetch the [UCI Online Retail dataset](https://archive.ics.uci.edu/dataset/352/online+retail) (Chen, 2015) and run `python prepare_data.py "Online Retail.xlsx"`. Exact numbers shift slightly with platform and library versions; the tables above come from the committed `metrics.json`.
 
+## Related research
+
+Each line says what the paper covers and where it touches restock. None of them claims restock extends it.
+
+1. [Hyndman and Koehler (2006). Another look at measures of forecast accuracy. International Journal of Forecasting.](https://doi.org/10.1016/j.ijforecast.2006.03.001) The standard reference on forecast error metrics, relevant to the RMSE and MAE backtest.
+2. [Makridakis et al. (2022). M5 accuracy competition: Results, findings, and conclusions. International Journal of Forecasting.](https://doi.org/10.1016/j.ijforecast.2021.11.013) M5 found LightGBM strong on large retail datasets, context for the finding here that it lost to a moving average on 24 SKUs and one year of data.
+3. [Trapero et al. (2019). Empirical safety stock estimation based on kernel and GARCH models. Omega.](https://doi.org/10.1016/j.omega.2018.05.004) Sets safety stock from the measured error distribution instead of assuming normal errors, the same move restock makes with its empirical 95th-percentile factors.
+4. [Syntetos and Boylan (2005). The accuracy of intermittent demand estimates. International Journal of Forecasting.](https://doi.org/10.1016/j.ijforecast.2004.10.001) Shows how moving-average and smoothing methods hold up on lumpy retail demand, the regime where the baseline won.
+5. [Chen et al. (2012). Data mining for the online retail industry: A case study of RFM model-based customer segmentation using data mining. Journal of Database Marketing & Customer Strategy Management.](https://doi.org/10.1057/dbm.2012.17) The paper that introduced the UCI Online Retail dataset this repo is built on; cite it for the data.
+
+To cite this repository, GitHub reads [`CITATION.cff`](CITATION.cff).
+
 ---
 
 Veer Sanghvi · Mechanical Engineering, Wentworth Institute of Technology · [portfolio](https://veer-sanghvi.github.io/) · companion repo: [guzzler](https://github.com/Veer-Sanghvi/guzzler)

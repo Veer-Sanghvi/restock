@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "restock: weekly demand forecasting scored as safety stock"
+abstract: "Weekly demand forecasting for the 24 best-selling SKUs of the UCI Online Retail dataset, backtested against moving-average and smoothing baselines and scored as safety stock at 95 percent service."
+authors:
+  - family-names: Sanghvi
+    given-names: Veer
+version: 1.0.0
+date-released: 2026-08-23
+repository-code: "https://github.com/Veer-Sanghvi/restock"
+url: "https://github.com/Veer-Sanghvi/restock"
+license: MIT
+keywords:
+  - demand forecasting
+  - safety stock
+  - LightGBM
+  - inventory
