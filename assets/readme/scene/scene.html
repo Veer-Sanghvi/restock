@@ -211,10 +211,10 @@ callout(anchors.hold, 1244, 96, "HOLD", `${fmt(hold(wk))} units  = forecast + sa
 callout(anchors.ss, 1244, 148, "SAFETY STOCK", `${fmt(data.safety_stock_units)} units  = ${data.empirical_z95} x sigma ${fmt(data.sigma_units)}`);
 callout(anchors.fc, 1244, 200, "MA4 FORECAST", `${fmt(wk.ma4)} units`);
 // left column, racking hardware
-callout(anchors.beam, 36, 44, "LOAD BEAM", "box section, 2 levels");
-callout(anchors.upright, 36, 96, "UPRIGHT FRAME", "braced, 2150 mm");
+callout(anchors.beam, 36, 44, "LOAD BEAM", "box section");
+callout(anchors.upright, 36, 96, "UPRIGHT FRAME", "braced");
 callout(anchors.mast, 36, 148, "FORKLIFT", "duplex mast, raised");
-callout(anchors.pallet, 36, 200, "PALLET", "3 bearers, 7 deck boards, 6 cartons per layer");
+callout(anchors.pallet, 36, 200, "PALLET", "6 cartons per layer");
 document.getElementById("sub").textContent = `SKU ${data.sku}  ·  week of ${wk.week}  ·  12-week rolling backtest  ·  one bay per week, latest nearest`;
 document.getElementById("tb").innerHTML = `
   <div class="wide"><span class="k">TITLE</span><b>restock: weekly demand forecast, scored as safety stock at 95% service</b></div>
