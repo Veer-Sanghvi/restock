@@ -6,6 +6,7 @@ abstract: "Weekly demand forecasting for the 24 best-selling SKUs of the UCI Onl
 authors:
   - family-names: Sanghvi
     given-names: Veer
+    orcid: "https://orcid.org/0009-0000-0375-0702"
 version: 1.0.0
 date-released: 2026-08-23
 repository-code: "https://github.com/Veer-Sanghvi/restock"
