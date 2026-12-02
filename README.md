@@ -2,7 +2,7 @@
   <img src="assets/readme/banner.png" alt="Pallet racking for SKU 22197, one bay per backtest week, with the actual demand, the 4-week moving average forecast, the measured safety stock and the resulting hold level called out in the week of 2011-11-07" width="100%">
 </p>
 
-# restock
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/wordmark-dark.png"><img src="assets/readme/wordmark-light.png" alt="restock" height="56"></picture></h1>
 
 Forecast next week's demand, then answer the question a stockroom actually asks: how many units do I hold? Built on a year of real retail transactions, backtested honestly, and scored in units of stock, not just error metrics. The finding: the boring model won, and this README says so instead of hiding it.
 
